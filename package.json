@@ -24,7 +24,7 @@
     "@vitejs/plugin-react": "^6.1.2",
     "sass": "^1.106.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.4.4"
   },
   "author": "Arkadi Chubrik <arkadi@chubrik.org> (https://www.chubrik.org/)",
   "license": "MIT",
