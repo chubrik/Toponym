@@ -15,16 +15,16 @@
     "clsx": "^2.1.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zustand": "^5.0.16"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "sass": "^1.106.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "@vitejs/plugin-react": "^6.4.0",
+    "sass": "^1.109.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   },
   "author": "Arkadi Chubrik <arkadi@chubrik.org> (https://www.chubrik.org/)",
   "license": "MIT",
