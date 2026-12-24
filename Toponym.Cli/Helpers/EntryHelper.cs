@@ -15,11 +15,6 @@ public static class EntryHelper
     public static EntryData GetData(
         string titleRu, string? titleBe, EntryType type, Location location, IEnumerable<ScreenPoint> screenPoints)
     {
-        Debug.Assert(titleRu != null);
-
-        if (titleRu == null)
-            throw new ArgumentNullException(nameof(titleRu));
-
         var latitude = (float)Math.Round(location.Latitude, 4); // округление до ± 5,5 м
         var longitude = (float)Math.Round(location.Longitude / 2, 4) * 2; // округление до ± 6,5 м
 

@@ -17,11 +17,6 @@ public class Entry
 
     public Entry(EntryData data)
     {
-        Debug.Assert(data != null);
-
-        if (data == null)
-            throw new ArgumentNullException(nameof(data));
-
         TitleRu = data.TitleRu;
         TitleBe = data.TitleBe;
         TitleEn = data.TitleEn;

@@ -42,17 +42,15 @@ public static class LangHelper
 
     public static string RusCase(int number, string[] cases, bool includeNumber = true)
     {
-        if (cases == null)
-            throw new ArgumentNullException(nameof(cases));
-
         if (cases.Length < 2 || cases.Length > 3 || cases.Any(string.IsNullOrWhiteSpace))
             throw new ArgumentException(nameof(cases));
 
+        var many = cases.Length > 2 ? cases[2] : cases[1];
         var num = number.ToString();
         var result = includeNumber ? num + " " : "";
 
         if (num.Length > 1 && num[num.Length - 2] == '1')
-            return result + (cases[2] ?? cases[1]);
+            return result + many;
 
         if (num[^1] == '1')
             return result + cases[0];
@@ -60,6 +58,6 @@ public static class LangHelper
         if (Regex.IsMatch(num[^1].ToString(), "[234]"))
             return result + cases[1];
 
-        return result + (cases[2] ?? cases[1]);
+        return result + many;
     }
 }

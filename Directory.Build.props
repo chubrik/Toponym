@@ -4,5 +4,6 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>true</ImplicitUsings>
+    <NoWarn>IDE0130</NoWarn>
   </PropertyGroup>
 </Project>

@@ -3,7 +3,6 @@
 using OsmDataKit;
 using OsmDataKit.Logging;
 using OsmSharp;
-using System.Text.RegularExpressions;
 
 public static class PopulatedService
 {

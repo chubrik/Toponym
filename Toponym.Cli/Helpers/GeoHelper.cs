@@ -2,7 +2,6 @@
 
 using OsmDataKit;
 using OsmSharp;
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 public static class GeoHelper
@@ -11,21 +10,11 @@ public static class GeoHelper
 
     public static string? TitleRu(OsmGeo geo)
     {
-        Debug.Assert(geo != null);
-
-        if (geo == null)
-            throw new ArgumentNullException(nameof(geo));
-
         return TitleRuBase(geo.Tags.ToDictionary(i => i.Key, i => i.Value));
     }
 
     public static string? TitleRu(GeoObject geo)
     {
-        Debug.Assert(geo != null);
-
-        if (geo == null)
-            throw new ArgumentNullException(nameof(geo));
-
         return TitleRuBase(geo.Tags);
     }
 
@@ -58,11 +47,6 @@ public static class GeoHelper
 
     public static string? TitleBe(GeoObject geo)
     {
-        Debug.Assert(geo != null);
-
-        if (geo == null)
-            throw new ArgumentNullException(nameof(geo));
-
         if (geo.Tags != null && geo.Tags.TryGetValue("name:be", out string? title) && !string.IsNullOrEmpty(title))
             if (!Regex.IsMatch(title, "[a-hj-zищъ]", RegexOptions.IgnoreCase)) // латинское i можно
                 return TextHelper.Normalize(TextHelper.FixApostrophe(title.Replace('I', 'І').Replace('i', 'і'))); // латинское i заменяем на кириллическое
