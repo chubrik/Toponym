@@ -11,22 +11,14 @@ public static class RiverService
     {
         return Logger.Success("Build rivers", () =>
         {
-            //var response = OsmService.Get("rivers",
-            //    i => (i.Tags.Contains("water", "river") ||
-            //          i.Tags.Contains("waterway", "river") ||
-            //          i.Tags.Contains("water", "riverbank") ||
-            //          i.Tags.Contains("waterway", "riverbank") ||
-            //          i.Tags.Contains("waterway", "stream")) &&
-            //         GeoHelper.TitleRu(i) != null);
-
             var response = GeoService.Load(
                 "rivers",
-                i => i.Tags.Contains("waterway", "river") && GeoHelper.TitleRu(i) != null,
+                i => (i.Tags.Contains("waterway", "river") || i.Tags.Contains("waterway", "stream")) &&
+                     GeoHelper.TitleRu(i) != null,
                 Constants.OsmSourcePath);
 
-            // Tributaries are often nested into the relation of the main river, so roots are not enough
-            var relations = response.AllRelations().Where(
-                i => i.TitleRu() != null && NotNull(i.Tags).Contains(new("waterway", "river")));
+            // Притоки часто вложены в отношение главной реки, поэтому корневых отношений недостаточно
+            var relations = response.AllRelations().Where(i => i.TitleRu() != null && (NotNull(i.Tags).Contains(new("waterway", "river")) || IsStream(i)));
 
             var memberWays = relations.SelectMany(
                 relation =>
@@ -39,34 +31,65 @@ public static class RiverService
                         {
                             var geo = member.Geo;
 
-                            // The relation title is more reliable than titles of its parts
+                            // Название отношения надёжнее названий его частей
                             geo.SetTitleRu(NotNull(relation.TitleRu()));
                             var titleBe = relation.TitleBe();
 
                             if (titleBe != null)
                                 geo.SetTitleBe(titleBe);
 
+                            if (IsRiver(relation))
+                                _riverIds.Add(geo.Id);
+
                             return (WayObject)geo;
                         });
 
                     return geos;
-                }).DistinctBy(i => i.Id);
+                }).DistinctBy(i => i.Id).ToList();
 
-            var ways = response.RootWays.Where(i => i.TitleRu() != null).Concat(memberWays);
+            var rootWays = response.RootWays.Where(i => i.TitleRu() != null).ToList();
+            _riverIds.UnionWith(rootWays.Concat(memberWays).Where(IsRiver).Select(i => i.Id));
+
+            var ways = rootWays.Concat(memberWays);
             var preFiltered = ways.Where(PreFilter).Select(PreFix);
             var rivers = GetMergedWays(preFiltered);
             var postFiltered = rivers.Where(PostFilter).Select(PostFix);
-            var data = postFiltered.Select(i => i.ToEntryData(EntryType.River)).Where(BorderService.IsInside).ToSortedList();
+
+            // Водоток считается рекой, если хотя бы одна его часть - река
+            var data = postFiltered
+                .Select(i => i.ToEntryData(_riverIds.Contains(i.Id) ? EntryType.River : EntryType.Stream))
+                .Where(BorderService.IsInside).ToSortedList();
+
             FileHelper.WriteData(Constants.RiversDataPath, data);
             return data;
         });
     }
 
+    private static readonly HashSet<long> _riverIds = new();
+
+    // "Чёрный ручей" - это ручей, даже если помечен как река
+    private static bool IsRiver(GeoObject geo) =>
+        NotNull(geo.Tags).Contains(new("waterway", "river")) &&
+        !Regex.IsMatch(geo.TitleRu() ?? "", @"(^|\s)ручей(\s|$)", RegexOptions.IgnoreCase);
+
+    private static bool IsStream(GeoObject geo) => NotNull(geo.Tags).Contains(new("waterway", "stream"));
+
     private static bool PreFilter(WayObject way)
     {
         var normTitle = NotNull(way.TitleRu()).ToLower().Replace("ё", "е");
 
-        if (normTitle.Contains("канал") ||
+        // Одиночный номер срезается позже: "Мурованка-1"
+        var cleanTitle = TextHelper.StripNumber(TextHelper.StripParentheses(normTitle));
+
+        // Технические названия: "1665-1", "П-1"
+        if (cleanTitle.Length < 2 || Regex.IsMatch(cleanTitle, @"\d"))
+            return false;
+
+        if (normTitle == "ручай" ||
+            normTitle == "ручей" ||
+            normTitle.Contains("источник") ||
+            normTitle.Contains("сброс") ||
+            normTitle.Contains("канал") ||
             normTitle.Contains("канава") ||
             normTitle.Contains("огород") ||
             normTitle.Contains("перекоп") ||
@@ -92,7 +115,7 @@ public static class RiverService
             titleBe = "Бярэзіна";
         }
 
-        // Border rivers without name:ru, "belarusian / ukrainian"
+        // Пограничные реки без name:ru, "белорусское / украинское"
 
         if (titleRu == "Гарынь / Горинь")
         {
@@ -127,16 +150,16 @@ public static class RiverService
         if (titleBe == "Вірская вуліца")
             titleBe = "Вір";
 
-        geo.SetTitleRu(Clean(titleRu));
+        geo.SetTitleRu(Clean(Regex.Replace(titleRu, @"(?<=.)\s+ручей$", "", RegexOptions.IgnoreCase)));
 
         if (titleBe != null)
-            geo.SetTitleBe(Clean(titleBe));
+            geo.SetTitleBe(Clean(Regex.Replace(titleBe, @"(?<=.)\s+руч[ае]й$", "", RegexOptions.IgnoreCase)));
 
         return geo;
     }
 
     private static string Clean(string title) =>
-        TextHelper.CapitalizeWords(TextHelper.StripDescriptor(TextHelper.StripParentheses(title)));
+        TextHelper.CapitalizeWords(TextHelper.StripNumber(TextHelper.StripDescriptor(TextHelper.StripParentheses(title))));
 
     private static readonly HashSet<long> _badIds =
         new()
@@ -174,7 +197,7 @@ public static class RiverService
     }
 
     /// <summary>
-    /// Groups of ways connected by common nodes
+    /// Группы линий, связанных общими узлами
     /// </summary>
     private static List<List<WayObject>> GetComponents(List<WayObject> ways)
     {
@@ -200,7 +223,7 @@ public static class RiverService
     }
 
     /// <summary>
-    /// The longest downstream path through connected ways. Loops, side channels and spurs are dropped
+    /// Самый длинный путь по течению через связанные линии. Петли, протоки и ответвления отбрасываются
     /// </summary>
     private static WayObject GetMainStream(List<WayObject> ways)
     {
@@ -227,7 +250,7 @@ public static class RiverService
             }
         }
 
-        // Longest path from each node, iterative depth-first search
+        // Самый длинный путь из каждого узла, итеративный поиск в глубину
 
         var lengths = new Dictionary<long, double>();
         var nexts = new Dictionary<long, long?>();
@@ -278,7 +301,7 @@ public static class RiverService
 
                 var targetId = targets.Current;
 
-                if (inProgress.Contains(targetId)) // Wrong way direction makes a cycle
+                if (inProgress.Contains(targetId)) // Неверное направление линии даёт цикл
                     continue;
 
                 if (lengths.ContainsKey(targetId))
@@ -295,6 +318,9 @@ public static class RiverService
         for (long? id = firstId; id != null; id = nexts[id.Value])
             streamNodes.Add(nodes[id.Value]);
 
+        if (ways.Any(i => _riverIds.Contains(i.Id)))
+            _riverIds.Add(first.Id);
+
         return new WayObject(first.Id, streamNodes, first.Tags);
     }
 
@@ -310,6 +336,7 @@ public static class RiverService
         var first = waysLeft[0];
         var id = first.Id;
         var nodes = NotNull(first.Nodes).ToList();
+        var isRiver = _riverIds.Contains(id);
         waysLeft.Remove(first);
 
         // Пристыкованные отрезки
@@ -341,7 +368,10 @@ public static class RiverService
             }
 
             foreach (var usedWay in usedWays)
+            {
+                isRiver |= _riverIds.Contains(usedWay.Id);
                 waysLeft.Remove(usedWay);
+            }
 
             if (waysLeft.Count == 0)
                 break;
@@ -376,11 +406,17 @@ public static class RiverService
             }
 
             foreach (var usedWay in usedWays)
+            {
+                isRiver |= _riverIds.Contains(usedWay.Id);
                 waysLeft.Remove(usedWay);
+            }
 
             if (waysLeft.Count == 0)
                 break;
         }
+
+        if (isRiver)
+            _riverIds.Add(id);
 
         return new WayObject(id, nodes, first.Tags);
     }

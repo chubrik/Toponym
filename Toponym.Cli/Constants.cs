@@ -17,6 +17,8 @@ public static class Constants
     public static readonly string PopulatedDataPath = Path.Combine(_workDir, "populated.json");
     public static readonly string LocalitiesDataPath = Path.Combine(_workDir, "localities.json");
     public static readonly string LakesDataPath = Path.Combine(_workDir, "lakes.json");
+    public static readonly string PondsDataPath = Path.Combine(_workDir, "ponds.json");
+    public static readonly string PondsRejectedHtmlPath = Path.Combine(_workDir, "ponds-rejected.html");
     public static readonly string WatersDataPath = Path.Combine(_workDir, "waters.json");
     public static readonly string WatersRejectedHtmlPath = Path.Combine(_workDir, "waters-rejected.html");
     public static readonly string RiversDataPath = Path.Combine(_workDir, "rivers.json");

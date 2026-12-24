@@ -100,7 +100,7 @@ public static class TextHelper
     public static string FixApostrophe(string text) => Regex.Replace(text, "[`'‘ʻʼ]", "’");
 
     /// <summary>
-    /// Removes stress marks, non-breaking and repeated spaces
+    /// Убирает знаки ударения, неразрывные и повторяющиеся пробелы
     /// </summary>
     public static string Normalize(string title) =>
         Regex.Replace(title.Replace("\u0301", "").Replace('\u00a0', ' '), @"\s+", " ").Trim();

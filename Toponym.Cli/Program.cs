@@ -15,9 +15,10 @@ switch (arg)
             var populated = PopulatedService.Build();
             var localities = LocalityService.Build();
             var lakes = LakeService.Build();
+            var ponds = PondService.Build();
             var waters = WaterService.Build();
             var rivers = RiverService.Build();
-            var data = populated.Concat(localities).Concat(lakes).Concat(waters).Concat(rivers).ToSortedList();
+            var data = populated.Concat(localities).Concat(lakes).Concat(ponds).Concat(waters).Concat(rivers).ToSortedList();
             EntryHelper.Validate(data);
             FileHelper.WriteData(Constants.ResultDataPath, data);
 
@@ -47,6 +48,11 @@ switch (arg)
     case "lakes":
         ProjectionService.Build();
         LakeService.Build();
+        break;
+
+    case "ponds":
+        ProjectionService.Build();
+        PondService.Build();
         break;
 
     case "waters":

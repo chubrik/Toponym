@@ -44,7 +44,7 @@ public static class GeoHelper
             {
                 var lower = title.ToLower();
 
-                // Default "name" in Belarus is mostly belarusian now
+                // Основной "name" в Беларуси теперь чаще всего белорусский
                 if (title != titleBe &&
                     !Regex.IsMatch(lower, "[a-zіў]") &&
                     !lower.Contains("чы") &&

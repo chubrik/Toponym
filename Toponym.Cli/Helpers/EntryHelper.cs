@@ -39,6 +39,8 @@ public static class EntryHelper
         Debug.Assert(badTitleRu.Count == 0 || badTitleBe.Count == 0);
 
         if (badTitleRu.Count > 0 || badTitleBe.Count > 0)
-            throw new InvalidOperationException();
+            throw new InvalidOperationException(
+                "Invalid titles: " +
+                string.Join(", ", badTitleRu.Select(i => i.TitleRu).Concat(badTitleBe.Select(i => i.TitleBe)).Distinct()));
     }
 }

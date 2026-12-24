@@ -44,7 +44,7 @@ public static class BorderService
     private static List<(double X, double Y)>? _polygon;
 
     /// <summary>
-    /// At least one point of the entry is inside the border
+    /// Хотя бы одна точка записи находится внутри границы
     /// </summary>
     public static bool IsInside(EntryData entry)
     {
@@ -53,7 +53,7 @@ public static class BorderService
     }
 
     /// <summary>
-    /// At least one node of the object is inside the border, for areas crossed by the border
+    /// Хотя бы один узел объекта находится внутри границы, для площадных объектов, пересекаемых границей
     /// </summary>
     public static bool IsAnyNodeInside(GeoObject geo)
     {

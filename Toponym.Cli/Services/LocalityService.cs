@@ -30,7 +30,10 @@ public static class LocalityService
     {
         var normRu = NotNull(geo.TitleRu()).ToLower();
 
-        if (Regex.IsMatch(normRu, @"[\da-zєїґ/]"))
+        // Одиночный номер срезается позже: "Студенка 2", "1-е Олтушки"
+        var cleanRu = TextHelper.StripNumber(TextHelper.StripParentheses(normRu));
+
+        if (Regex.IsMatch(cleanRu, @"[\da-zєїґ/]"))
             return false;
 
         if (normRu.Contains("аэродром") ||
@@ -69,6 +72,9 @@ public static class LocalityService
             titleRu = match1.Groups[2].Value.Trim();
 
         titleRu = Clean(titleRu);
+
+        if (titleRu == "Годовщина" && geo.TitleBe() == "Пятая Гадавіна")
+            titleRu = "Пятая Годовщина";
 
         if (titleRu == "Зяцьки")
             titleRu = "Зятьки";
