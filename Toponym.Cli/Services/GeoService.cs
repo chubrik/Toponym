@@ -1,7 +1,6 @@
 ﻿namespace Toponym.Cli;
 
 using OsmDataKit;
-using OsmDataKit.Logging;
 using OsmSharp;
 
 public static class GeoService
@@ -9,7 +8,7 @@ public static class GeoService
     public static RelationObject LoadRelation(string cacheName, long relationId, string sourcePath)
     {
         var request = new GeoRequest { RelationIds = new[] { relationId } };
-        var response = OsmService.LoadCompleteObjects(sourcePath, cacheName, request);
+        var response = Loader.LoadCompleteObjects(sourcePath, cacheName, request);
         var relation = response.RootRelations.Single();
         SetTitles(relation);
         return relation;
@@ -17,7 +16,7 @@ public static class GeoService
 
     public static CompleteGeoObjects Load(string cacheName, Func<OsmGeo, bool> predicate, string sourcePath)
     {
-        var response = OsmService.LoadCompleteObjects(sourcePath, cacheName, predicate);
+        var response = Loader.LoadCompleteObjects(sourcePath, cacheName, predicate);
 
         return Logger.Info("Set titles", () =>
         {
@@ -26,7 +25,7 @@ public static class GeoService
 
             foreach (var relation in response.RootRelations.Where(i => i.TitleBe() == null))
             {
-                var label = NotNull(relation.Members).FirstOrDefault(i => i.Role == "label");
+                var label = relation.Members.FirstOrDefault(i => i.Role == "label");
 
                 if (label != null)
                 {

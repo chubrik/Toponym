@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="OsmDataKit" Version="3.1.1" />
+    <PackageReference Include="OsmDataKit" Version="4.0.0-preview.1" />
   </ItemGroup>
 
   <ItemGroup>

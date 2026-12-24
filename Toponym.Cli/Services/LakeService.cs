@@ -1,7 +1,6 @@
 ﻿namespace Toponym.Cli;
 
 using OsmDataKit;
-using OsmDataKit.Logging;
 using System.Text.RegularExpressions;
 
 public static class LakeService

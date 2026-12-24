@@ -1,7 +1,6 @@
 ﻿namespace Toponym.Cli;
 
 using OsmDataKit;
-using OsmDataKit.Logging;
 using OsmSharp;
 using System.Text.RegularExpressions;
 
@@ -18,12 +17,12 @@ public static class RiverService
                 Constants.OsmSourcePath);
 
             // Притоки часто вложены в отношение главной реки, поэтому корневых отношений недостаточно
-            var relations = response.AllRelations().Where(i => i.TitleRu() != null && (NotNull(i.Tags).Contains(new("waterway", "river")) || IsStream(i)));
+            var relations = response.AllRelations().Where(i => i.TitleRu() != null && (i.Tags.Contains(new("waterway", "river")) || IsStream(i)));
 
             var memberWays = relations.SelectMany(
                 relation =>
                 {
-                    var members = NotNull(relation.Members).Where(
+                    var members = relation.Members.Where(
                         i => (i.Role == null || i.Role == "main_stream") && i.Geo.Type == OsmGeoType.Way);
 
                     var geos = members.Select(
@@ -69,10 +68,10 @@ public static class RiverService
 
     // "Чёрный ручей" - это ручей, даже если помечен как река
     private static bool IsRiver(GeoObject geo) =>
-        NotNull(geo.Tags).Contains(new("waterway", "river")) &&
+        geo.Tags.Contains(new("waterway", "river")) &&
         !Regex.IsMatch(geo.TitleRu() ?? "", @"(^|\s)ручей(\s|$)", RegexOptions.IgnoreCase);
 
-    private static bool IsStream(GeoObject geo) => NotNull(geo.Tags).Contains(new("waterway", "stream"));
+    private static bool IsStream(GeoObject geo) => geo.Tags.Contains(new("waterway", "stream"));
 
     private static bool PreFilter(WayObject way)
     {
@@ -213,7 +212,7 @@ public static class RiverService
         }
 
         for (var i = 0; i < ways.Count; i++)
-            foreach (var node in NotNull(ways[i].Nodes))
+            foreach (var node in ways[i].Nodes)
                 if (nodeOwners.TryGetValue(node.Id, out var owner))
                     parents[Find(i)] = Find(owner);
                 else
@@ -235,7 +234,7 @@ public static class RiverService
 
         foreach (var way in ways)
         {
-            var wayNodes = NotNull(way.Nodes);
+            var wayNodes = way.Nodes;
 
             for (var i = 0; i < wayNodes.Count; i++)
             {
@@ -335,7 +334,7 @@ public static class RiverService
     {
         var first = waysLeft[0];
         var id = first.Id;
-        var nodes = NotNull(first.Nodes).ToList();
+        var nodes = first.Nodes.ToList();
         var isRiver = _riverIds.Contains(id);
         waysLeft.Remove(first);
 
@@ -350,7 +349,7 @@ public static class RiverService
 
             foreach (var way in waysLeft)
             {
-                var wayNodes = NotNull(way.Nodes);
+                var wayNodes = way.Nodes;
 
                 if (wayNodes[0].Id == nodes[^1].Id)
                 {
@@ -388,7 +387,7 @@ public static class RiverService
 
             foreach (var way in waysLeft)
             {
-                var wayNodes = NotNull(way.Nodes);
+                var wayNodes = way.Nodes;
 
                 if (IsNear(wayNodes[0], nodes[^1]))
                 {

@@ -1,7 +1,6 @@
 ﻿namespace Toponym.Cli;
 
 using OsmDataKit;
-using OsmDataKit.Logging;
 using OsmSharp;
 using System.Text.RegularExpressions;
 

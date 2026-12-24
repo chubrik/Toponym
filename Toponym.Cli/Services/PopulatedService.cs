@@ -1,7 +1,6 @@
 ﻿namespace Toponym.Cli;
 
 using OsmDataKit;
-using OsmDataKit.Logging;
 using OsmSharp;
 
 public static class PopulatedService
@@ -47,7 +46,7 @@ public static class PopulatedService
 
     private static bool FilterByType(GeoObject geo)
     {
-        if (!NotNull(geo.Tags).ContainsKey("place"))
+        if (!geo.Tags.ContainsKey("place"))
             return false;
 
         var placeType = GetPlaceType(geo);
@@ -94,7 +93,7 @@ public static class PopulatedService
     {
         if (geo is RelationObject relation)
         {
-            var label = NotNull(relation.Members).FirstOrDefault(i => i.Role == "label");
+            var label = relation.Members.FirstOrDefault(i => i.Role == "label");
 
             if (label != null)
             {
@@ -145,12 +144,12 @@ public static class PopulatedService
 
     private static bool IsInside(GeoObject area, NodeObject node)
     {
-        var areaNodes = NotNull(
+        var areaNodes =
             area is WayObject way
                 ? way.Nodes
                 : area is RelationObject relation
                     ? relation.AllChildNodes()
-                    : throw new InvalidOperationException());
+                    : throw new InvalidOperationException();
 
         var top = areaNodes.Max(i => i.Latitude);
         var bottom = areaNodes.Min(i => i.Latitude);
@@ -192,7 +191,7 @@ public static class PopulatedService
 
     private static string GetPlaceType(GeoObject geo)
     {
-        var geoTags = NotNull(geo.Tags);
+        var geoTags = geo.Tags;
 
         if (geoTags.TryGetValue("old_place", out var result) ||
             geoTags.TryGetValue("abandoned:place", out result))

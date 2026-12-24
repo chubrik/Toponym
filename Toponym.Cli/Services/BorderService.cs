@@ -1,7 +1,6 @@
 ﻿namespace Toponym.Cli;
 
 using OsmDataKit;
-using OsmDataKit.Logging;
 using OsmSharp;
 using System.Globalization;
 
@@ -60,7 +59,7 @@ public static class BorderService
         var nodes = geo switch
         {
             NodeObject node => new[] { node },
-            WayObject way => NotNull(way.Nodes),
+            WayObject way => way.Nodes,
             RelationObject relation => relation.AllChildNodes(),
             _ => throw new ArgumentOutOfRangeException(nameof(geo)),
         };
@@ -106,18 +105,18 @@ public static class BorderService
     private static IEnumerable<NodeObject> LoadNodes()
     {
         var relation = GeoService.LoadRelation("border", Constants.OsmBorderRelationId, Constants.OsmSourcePath);
-        var ways = NotNull(relation.Members).Where(i => i.Geo.Type == OsmGeoType.Way && i.Role == "outer").Select(i => (WayObject)i.Geo);
+        var ways = relation.Members.Where(i => i.Geo.Type == OsmGeoType.Way && i.Role == "outer").Select(i => (WayObject)i.Geo);
 
         return Logger.Info("Sort nodes", () =>
         {
             var sortedNodes = new List<NodeObject>();
             var waysLeft = ways.ToList();
-            var cursorNode = waysLeft.SelectMany(i => NotNull(i.Nodes)).First(i => i.Id == Constants.OsmBorderStartNodeId);
+            var cursorNode = waysLeft.SelectMany(i => i.Nodes).First(i => i.Id == Constants.OsmBorderStartNodeId);
             var thisWay = waysLeft.Single(i => i.Id == Constants.OsmBorderStartWayId);
 
             while (true)
             {
-                var thisNodes = NotNull(thisWay.Nodes).ToList();
+                var thisNodes = thisWay.Nodes.ToList();
 
                 if (thisNodes[^1].Id == cursorNode.Id)
                     thisNodes.Reverse();
@@ -133,7 +132,7 @@ public static class BorderService
                 if (waysLeft.Count == 0)
                     break;
 
-                thisWay = waysLeft.Single(i => NotNull(i.Nodes).Contains(cursorNode));
+                thisWay = waysLeft.Single(i => i.Nodes.Contains(cursorNode));
             }
 
             return sortedNodes;

@@ -6,7 +6,7 @@ public static class WayObjectExtensions
 {
     public static EntryData ToEntryData(this WayObject way, EntryType type)
     {
-        var nodes = NotNull(way.Nodes);
+        var nodes = way.Nodes;
         var firstLocation = nodes[0].Location;
         var screenPoints = new List<ScreenPoint>();
         var prevX = 0f;

@@ -18,9 +18,9 @@ public static class GeoHelper
         return TitleRuBase(geo.Tags);
     }
 
-    private static string? TitleRuBase(IReadOnlyDictionary<string, string>? tags)
+    private static string? TitleRuBase(IReadOnlyDictionary<string, string> tags)
     {
-        if (tags == null || tags.Count == 0)
+        if (tags.Count == 0)
             return null;
 
         if (tags.TryGetValue("name:ru", out string? title) && !string.IsNullOrEmpty(title))
@@ -47,7 +47,7 @@ public static class GeoHelper
 
     public static string? TitleBe(GeoObject geo)
     {
-        if (geo.Tags != null && geo.Tags.TryGetValue("name:be", out string? title) && !string.IsNullOrEmpty(title))
+        if (geo.Tags.TryGetValue("name:be", out string? title) && !string.IsNullOrEmpty(title))
             if (!Regex.IsMatch(title, "[a-hj-zищъ]", RegexOptions.IgnoreCase)) // латинское i можно
                 return TextHelper.Normalize(TextHelper.FixApostrophe(title.Replace('I', 'І').Replace('i', 'і'))); // латинское i заменяем на кириллическое
 
