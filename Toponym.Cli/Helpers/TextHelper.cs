@@ -99,6 +99,36 @@ public static class TextHelper
 
     public static string FixApostrophe(string text) => Regex.Replace(text, "[`'‘ʻʼ]", "’");
 
+    /// <summary>
+    /// Removes stress marks, non-breaking and repeated spaces
+    /// </summary>
+    public static string Normalize(string title) =>
+        Regex.Replace(title.Replace("\u0301", "").Replace('\u00a0', ' '), @"\s+", " ").Trim();
+
+    /// <summary>
+    /// "Свисло (Ясна Гурка)" => "Свисло"
+    /// </summary>
+    public static string StripParentheses(string title) =>
+        Regex.Replace(title, @"\s*\(.*\)$", "").Trim();
+
+    /// <summary>
+    /// "Каменка-2" => "Каменка", "Дубровки 2-е" => "Дубровки", "1-е Олтушки" => "Олтушки"
+    /// </summary>
+    public static string StripNumber(string title) =>
+        Regex.Replace(title, @"^\d(-[а-яёіў]{1,2})? (?=.)|(?<=.)[ -]\d(-[а-яёіў]{1,2})?$", "");
+
+    /// <summary>
+    /// "остров Калинка" => "Калинка", "х. Кулаковка" => "Кулаковка"
+    /// </summary>
+    public static string StripDescriptor(string title) =>
+        Regex.Replace(title, @"^[а-яёіў]+(\.\s*|\s+)(?=[А-ЯЁІЎ])", "");
+
+    /// <summary>
+    /// "Колодное первое" => "Колодное Первое"
+    /// </summary>
+    public static string CapitalizeWords(string title) =>
+        Regex.Replace(title, @"(?<=[ -])[а-яёіў]", i => i.Value.ToUpper()).Replace(" Ў", " У");
+
     public static string CyrillicToLatin(string text)
     {
         Debug.Assert(!string.IsNullOrWhiteSpace(text));

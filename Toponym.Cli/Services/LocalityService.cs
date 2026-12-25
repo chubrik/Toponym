@@ -15,12 +15,12 @@ public static class LocalityService
                 "localities",
                 i => i.Tags.Contains("place", "locality") &&
                 GeoHelper.TitleRu(i) != null,
-                Constants.Osm2019SourcePath);
+                Constants.OsmSourcePath);
 
             Logger.Info("Filter & fix");
 
             var filtered = response.RootObjects().Where(Filter).Select(Fix).ToList();
-            var data = filtered.Select(GetEntryData).ToSortedList();
+            var data = filtered.Select(GetEntryData).Where(BorderService.IsInside).ToSortedList();
             FileHelper.WriteData(Constants.LocalitiesDataPath, data);
             return data;
         });
@@ -30,10 +30,19 @@ public static class LocalityService
     {
         var normRu = NotNull(geo.TitleRu()).ToLower();
 
-        if (Regex.IsMatch(normRu, @"\d"))
+        if (Regex.IsMatch(normRu, @"[\da-zєїґ/]"))
             return false;
 
         if (normRu.Contains("аэродром") ||
+            normRu.Contains("бывш") ||
+            normRu.Contains("заброшен") ||
+            normRu.Contains("квартал") ||
+            normRu.Contains("кольцо") ||
+            normRu.Contains("месторождение") ||
+            normRu.Contains("перекрёсток") ||
+            normRu.Contains("шоссе") ||
+            normRu.StartsWith("место ") ||
+            normRu.EndsWith(" завод") ||
             normRu.Contains("жкх") ||
             normRu.Contains("спутник") ||
             normRu.Contains("лагель") ||
@@ -43,17 +52,12 @@ public static class LocalityService
             normRu.Contains("санаторий") ||
             normRu.Contains("торф.") ||
             normRu == "кирпичный завод" ||
-            normRu == "рыбалка" ||
             normRu == "рэдки алёс" ||
-            normRu == "ст дорожник" ||
-            normRu == "тросцянец" ||
-            normRu == "фелиццяново")
+            normRu == "тросцянец")
             return false;
 
         return true;
     }
-
-    private const string TitleNumPattern = @"^.+(?=[ -]\d(-е)?$)";
 
     private static GeoObject Fix(GeoObject geo)
     {
@@ -64,24 +68,22 @@ public static class LocalityService
         if (match1.Success)
             titleRu = match1.Groups[2].Value.Trim();
 
-        var matchRu = Regex.Match(titleRu, TitleNumPattern);
+        titleRu = Clean(titleRu);
 
-        if (matchRu.Success)
-            titleRu = matchRu.Value;
+        if (titleRu == "Зяцьки")
+            titleRu = "Зятьки";
 
-        if (titleRu == "Клины нежил.")
-            titleRu = "Клины";
+        if (titleRu == "Папараць")
+            titleRu = "Папороть";
 
-        if (titleRu == "Красная Горка (операция Багратион)")
-            titleRu = "Красная Горка";
+        if (titleRu == "Сорочын")
+            titleRu = "Сорочин";
 
-        var match2 = Regex.Match(titleRu, @"^(\w+) ([а-яё])(\w+)$");
+        if (titleRu == "Хоцяновичи")
+            titleRu = "Хотяновичи";
 
-        if (match2.Success)
-        {
-            var groups = match2.Groups;
-            titleRu = groups[1] + " " + groups[2].ToString().ToUpper() + groups[3];
-        }
+        if (titleRu == "Чорнае")
+            titleRu = "Чёрное";
 
         geo.SetTitleRu(titleRu);
 
@@ -96,30 +98,28 @@ public static class LocalityService
             if (match3.Success)
                 titleBe = match3.Groups[2].Value;
 
-            var matchBe = Regex.Match(titleBe, TitleNumPattern);
+            titleBe = Clean(titleBe);
 
-            if (matchBe.Success)
-                titleBe = matchBe.Value;
+            if (titleBe == "Караутка")
+                titleBe = "Караўтка";
 
-            if (titleBe == "Бярэ́зіна")
-                titleBe = "Бярэзіна";
+            if (titleBe == "Наумоўшчына")
+                titleBe = "Навумаўшчына";
 
-            if (titleBe == "Высокая горка")
-                titleBe = "Высокая Горка";
-
-            if (titleBe == "Высокі бераг")
-                titleBe = "Высокі Бераг";
-
-            if (titleBe == "руч. Муравец")
-                titleBe = "Муравец";
-
-            if (titleBe == "Хваёвы сад")
-                titleBe = "Хваёвы Сад";
+            if (titleBe == "Черное")
+                titleBe = "Чорнае";
 
             geo.SetTitleBe(titleBe);
         }
 
         return geo;
+    }
+
+    private static string Clean(string title)
+    {
+        title = TextHelper.StripParentheses(title).Trim('«', '»', '"');
+        title = TextHelper.StripNumber(TextHelper.StripDescriptor(title));
+        return TextHelper.CapitalizeWords(title);
     }
 
     private static EntryData GetEntryData(GeoObject geo)

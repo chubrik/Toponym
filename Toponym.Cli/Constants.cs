@@ -8,9 +8,7 @@ public static class Constants
     public static readonly string OsmCacheDir = Path.Combine(_workDir, "$osm-cache");
 
     // Source - https://download.geofabrik.de/europe/belarus.html
-    public static readonly string Osm2022SourcePath = Path.Combine(_dataDir, "belarus-220101.osm.pbf");
-    public static readonly string Osm2019SourcePath = Path.Combine(_dataDir, "belarus-190101.osm.pbf");
-    public static readonly string Osm2017SourcePath = Path.Combine(_dataDir, "belarus-170101.osm.pbf");
+    public static readonly string OsmSourcePath = Path.Combine(_dataDir, "belarus-260101.osm.pbf");
 
     public static readonly string ProjectionDataPath = Path.Combine(_workDir, "projection.json");
     public static readonly string BorderDataPath = Path.Combine(_workDir, "border.json");

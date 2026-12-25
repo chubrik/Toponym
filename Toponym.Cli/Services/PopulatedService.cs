@@ -18,7 +18,7 @@ public static class PopulatedService
                       i.Tags.ContainsKey("abandoned:place") ||
                       i.Tags.Contains("landuse", "residential")) &&
                      GeoHelper.TitleRu(i) != null,
-                     Constants.Osm2019SourcePath);
+                     Constants.OsmSourcePath);
 
             Logger.Info("Filter & fix");
 
@@ -39,7 +39,7 @@ public static class PopulatedService
                     final.Add(node);
             }
 
-            var data = final.Select(GetEntryData).ToSortedList();
+            var data = final.Select(GetEntryData).Where(BorderService.IsInside).ToSortedList();
             FixMinskCenter(data);
             FileHelper.WriteData(Constants.PopulatedDataPath, data);
             return data;
@@ -67,7 +67,9 @@ public static class PopulatedService
     {
         var titleRu = NotNull(geo.TitleRu());
 
-        if (titleRu.Contains("Блок Пост") ||
+        if (titleRu.Contains('/') ||
+            titleRu.Contains('№') ||
+            titleRu.Contains("Блок Пост") ||
             titleRu.Contains("Военный") ||
             titleRu.Contains("Годовщина") ||
             titleRu.Contains("льнозавод") ||
@@ -76,11 +78,8 @@ public static class PopulatedService
             titleRu.Contains("Университетский") ||
             titleRu.Contains("урочище") || //todo locality
             titleRu == "163 км" ||
-            titleRu == "Wołyńce" ||
-            titleRu == "Посёлок N4" ||
-            titleRu == "Посёлок №9" ||
-            titleRu == "РТС" ||
-            titleRu == "с.т Тюльпан")
+            titleRu == "Дом охотника" ||
+            titleRu == "РТС")
             return false;
 
         var titleBe = geo.TitleBe();
@@ -91,8 +90,6 @@ public static class PopulatedService
 
         return true;
     }
-
-    private const string TitleNumPattern = @"^.+(?=[ -]\d(-е)?$)";
 
     private static GeoObject Fix(GeoObject geo)
     {
@@ -114,51 +111,38 @@ public static class PopulatedService
             }
         }
 
-        var titleRu = NotNull(geo.TitleRu());
+        var titleRu = Clean(NotNull(geo.TitleRu()));
         var titleBe = geo.TitleBe();
 
-        if (titleRu == "Заборье (ферма)")
-            geo.SetTitleRu("Заборье");
+        if (titleRu == "Хоцяновичи")
+            titleRu = "Хотяновичи";
 
-        if (titleRu == "Залесье (бывшее имение)")
-            geo.SetTitleRu("Залесье");
+        geo.SetTitleRu(titleRu);
 
-        if (titleRu == "Клины нежил.")
-            geo.SetTitleRu("Клины");
+        if (titleBe != null)
+        {
+            titleBe = Clean(titleBe);
+
+            if (titleBe == "Дубраўка м")
+                titleBe = "Дубраўка";
+
+            geo.SetTitleBe(titleBe);
+        }
 
         if (titleBe == "Бліунг")
             geo.SetTitleBe("Бліўнг");
 
-        if (titleBe == "Бярозавая Рошча (Коньскі Бор)")
-            geo.SetTitleBe("Бярозавая Рошча");
-
-        if (titleBe == "Бярэ́зіна")
-            geo.SetTitleBe("Бярэзіна");
-
         if (titleBe == "Калауравічы")
             geo.SetTitleBe("Калавуравічы");
-
-        if (titleBe == "руч. Муравец")
-            geo.SetTitleBe("Муравец");
 
         if (titleBe == "Рэут")
             geo.SetTitleBe("Рэвут");
 
-        var matchRu = Regex.Match(titleRu, TitleNumPattern);
-
-        if (matchRu.Success)
-            geo.SetTitleRu(matchRu.Value);
-
-        if (titleBe != null)
-        {
-            var matchBe = Regex.Match(titleBe, TitleNumPattern);
-
-            if (matchBe.Success)
-                geo.SetTitleBe(matchBe.Value);
-        }
-
         return geo;
     }
+
+    private static string Clean(string title) =>
+        TextHelper.StripNumber(TextHelper.StripDescriptor(TextHelper.StripParentheses(title)));
 
     private static bool IsInside(GeoObject area, NodeObject node)
     {

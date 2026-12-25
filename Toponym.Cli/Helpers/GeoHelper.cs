@@ -35,18 +35,22 @@ public static class GeoHelper
             return null;
 
         if (tags.TryGetValue("name:ru", out string? title) && !string.IsNullOrEmpty(title))
-            return title;
+            return TextHelper.Normalize(title);
+
+        var titleBe = tags.GetValueOrDefault("name:be");
 
         foreach (var tagName in _tagRuNames)
             if (tags.TryGetValue(tagName, out title) && !string.IsNullOrEmpty(title))
             {
                 var lower = title.ToLower();
 
-                if (!Regex.IsMatch(lower, "[a-zіў]") &&
+                // Default "name" in Belarus is mostly belarusian now
+                if (title != titleBe &&
+                    !Regex.IsMatch(lower, "[a-zіў]") &&
                     !lower.Contains("чы") &&
                     !lower.Contains("ць") &&
                     !lower.Contains("ця"))
-                    return title;
+                    return TextHelper.Normalize(title);
             }
 
         return null;
@@ -61,7 +65,7 @@ public static class GeoHelper
 
         if (geo.Tags != null && geo.Tags.TryGetValue("name:be", out string? title) && !string.IsNullOrEmpty(title))
             if (!Regex.IsMatch(title, "[a-hj-zищъ]", RegexOptions.IgnoreCase)) // латинское i можно
-                return title.Replace('I', 'І').Replace('i', 'і').Replace('\'', '’'); // латинское i заменяем на кириллическое
+                return TextHelper.Normalize(TextHelper.FixApostrophe(title.Replace('I', 'І').Replace('i', 'і'))); // латинское i заменяем на кириллическое
 
         return null;
     }

@@ -41,9 +41,71 @@ public static class BorderService
         });
     }
 
+    private static List<(double X, double Y)>? _polygon;
+
+    /// <summary>
+    /// At least one point of the entry is inside the border
+    /// </summary>
+    public static bool IsInside(EntryData entry)
+    {
+        var polygon = GetPolygon();
+        return entry.ScreenPoints.Any(i => IsInside(i[0], i[1], polygon));
+    }
+
+    /// <summary>
+    /// At least one node of the object is inside the border, for areas crossed by the border
+    /// </summary>
+    public static bool IsAnyNodeInside(GeoObject geo)
+    {
+        var nodes = geo switch
+        {
+            NodeObject node => new[] { node },
+            WayObject way => NotNull(way.Nodes),
+            RelationObject relation => relation.AllChildNodes(),
+            _ => throw new ArgumentOutOfRangeException(nameof(geo)),
+        };
+
+        var polygon = GetPolygon();
+
+        return nodes.Any(
+            node =>
+            {
+                var (x, y) = ToPoint(node.Location);
+                return IsInside(x, y, polygon);
+            });
+    }
+
+    private static List<(double X, double Y)> GetPolygon() =>
+        _polygon ??= Build().Select(ToPoint).ToList();
+
+    private static (double X, double Y) ToPoint(Location location)
+    {
+        var projection = ProjectionService.Data;
+        LocationHelper.CalculateRaw(location, out double rawX, out double rawY);
+
+        return ((rawX - projection.MinRawX) * projection.Coeff * 100,
+                (rawY - projection.MinRawY) * projection.Coeff * 100);
+    }
+
+    private static bool IsInside(double x, double y, List<(double X, double Y)> polygon)
+    {
+        var inside = false;
+
+        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+        {
+            var (xi, yi) = polygon[i];
+            var (xj, yj) = polygon[j];
+
+            if (yi > y != yj > y && x < (xj - xi) * (y - yi) / (yj - yi) + xi)
+                inside = !inside;
+        }
+
+        return inside;
+    }
+
     private static IEnumerable<NodeObject> LoadNodes()
     {
-        var relation = GeoService.LoadRelation("border", Constants.OsmBorderRelationId, Constants.Osm2022SourcePath);
+        var relation = GeoService.LoadRelation("border", Constants.OsmBorderRelationId, Constants.OsmSourcePath);
         var ways = NotNull(relation.Members).Where(i => i.Geo.Type == OsmGeoType.Way && i.Role == "outer").Select(i => (WayObject)i.Geo);
 
         return Logger.Info("Sort nodes", () =>

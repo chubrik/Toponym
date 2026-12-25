@@ -22,62 +22,44 @@ public static class RiverService
             var response = GeoService.Load(
                 "rivers",
                 i => i.Tags.Contains("waterway", "river") && GeoHelper.TitleRu(i) != null,
-                Constants.Osm2017SourcePath);
+                Constants.OsmSourcePath);
 
-            var lostChernitsa = GeoService.LoadRelation(
-                "rivers-2022-chernitsa", 9191750, Constants.Osm2022SourcePath);
+            // Tributaries are often nested into the relation of the main river, so roots are not enough
+            var relations = response.AllRelations().Where(
+                i => i.TitleRu() != null && NotNull(i.Tags).Contains(new("waterway", "river")));
 
-            FixNeman(response);
-
-            var memberWays = response.RootRelations.Concat(new[] { lostChernitsa }).SelectMany(
+            var memberWays = relations.SelectMany(
                 relation =>
                 {
-                    var members = NotNull(relation.Members).Where(i => i.Role == null || i.Role == "main_stream");
+                    var members = NotNull(relation.Members).Where(
+                        i => (i.Role == null || i.Role == "main_stream") && i.Geo.Type == OsmGeoType.Way);
 
                     var geos = members.Select(
                         member =>
                         {
                             var geo = member.Geo;
 
-                            if (geo.Type != OsmGeoType.Way)
-                                throw new InvalidOperationException();
+                            // The relation title is more reliable than titles of its parts
+                            geo.SetTitleRu(NotNull(relation.TitleRu()));
+                            var titleBe = relation.TitleBe();
 
-                            if (geo.TitleRu() == null)
-                            {
-                                var titleRu = relation.TitleRu();
-                                var titleBe = relation.TitleBe();
-
-                                if (titleRu != null)
-                                    geo.SetTitleRu(titleRu);
-
-                                if (titleBe != null)
-                                    geo.SetTitleBe(titleBe);
-                            }
+                            if (titleBe != null)
+                                geo.SetTitleBe(titleBe);
 
                             return (WayObject)geo;
                         });
 
                     return geos;
-                });
+                }).DistinctBy(i => i.Id);
 
-            var ways = response.RootWays.Concat(memberWays);
+            var ways = response.RootWays.Where(i => i.TitleRu() != null).Concat(memberWays);
             var preFiltered = ways.Where(PreFilter).Select(PreFix);
             var rivers = GetMergedWays(preFiltered);
             var postFiltered = rivers.Where(PostFilter).Select(PostFix);
-            var data = postFiltered.Select(i => i.ToEntryData(EntryType.River)).ToSortedList();
+            var data = postFiltered.Select(i => i.ToEntryData(EntryType.River)).Where(BorderService.IsInside).ToSortedList();
             FileHelper.WriteData(Constants.RiversDataPath, data);
             return data;
         });
-    }
-
-    private static void FixNeman(CompleteGeoObjects response)
-    {
-        var neman = response.RootRelations.Single(i => i.TitleRu() == "Неман");
-        var members = NotNull(neman.Members).ToList();
-        members.Remove(members.First(i => i.Geo.TitleRu() == "Неманец"));
-        var nemanMembers = NotNull(neman.Members as List<RelationMemberObject>); // Hack
-        nemanMembers.Clear();
-        nemanMembers.AddRange(members);
     }
 
     private static bool PreFilter(WayObject way)
@@ -89,9 +71,11 @@ public static class RiverService
             normTitle.Contains("огород") ||
             normTitle.Contains("перекоп") ||
             normTitle.Contains("протока") ||
+            normTitle.Contains("русло") ||
             normTitle.Contains("сажилка") ||
             normTitle.Contains("система") ||
-            normTitle.Contains("старица"))
+            normTitle.Contains("старица") ||
+            normTitle.Contains("староречье"))
             return false;
 
         return true;
@@ -108,32 +92,31 @@ public static class RiverService
             titleBe = "Бярэзіна";
         }
 
-        if (titleRu == "земчанка")
+        // Border rivers without name:ru, "belarusian / ukrainian"
+
+        if (titleRu == "Гарынь / Горинь")
         {
-            titleRu = "Земчатка";
-            titleBe = "Зямчатка";
+            titleRu = "Горынь";
+            titleBe = "Гарынь";
         }
 
-        if (titleRu == "Россия — Беларусь")
+        if (titleRu == "Нямыльня - Немильня")
         {
-            titleRu = "Нища";
-            titleBe = "Нішча";
+            titleRu = "Немыльня";
+            titleBe = "Нямыльня";
         }
 
-        if (titleRu == "Вилия (Нярис)")
-            titleRu = "Вилия";
+        if (titleRu == "Рыта / Рита")
+        {
+            titleRu = "Рита";
+            titleBe = "Рыта";
+        }
 
-        if (titleRu == "Волма (сухое русло)")
-            titleRu = "Волма";
-
-        if (titleRu == "Гвозна Хвозьна")
-            titleRu = "Гвозна";
-
-        if (titleRu == "Западная Двина́")
-            titleRu = "Западная Двина";
-
-        if (titleRu == "Жолонь")
-            titleRu = "Желонь";
+        if (titleRu == "Стыр / Стир")
+        {
+            titleRu = "Стырь";
+            titleBe = "Стыр";
+        }
 
         if (titleRu == "Лесовая Речка")
         {
@@ -141,146 +124,24 @@ public static class RiverService
             titleBe = "Льва";
         }
 
-        if (titleRu == "Лесьна-Права")
-        {
-            titleRu = "Лесная Правая";
-            titleBe = "Лясная Правая";
-        }
+        if (titleBe == "Вірская вуліца")
+            titleBe = "Вір";
 
-        if (titleRu == "Мал. Речка")
-            titleRu = "Малая Речка";
-
-        if (titleRu == "Палата")
-            titleRu = "Полота";
-
-        if (titleRu == "Зилупе (Синюха)")
-            titleRu = "Синюха";
-
-        if (titleRu == "Сух. Поленница")
-            titleRu = "Сухая Поленница";
-
-        if (titleRu == "р. Хвощевка")
-            titleRu = "Хвощевка";
-
-        if (titleRu == "Сэрвач")
-            titleRu = "Сервеч";
+        geo.SetTitleRu(Clean(titleRu));
 
         if (titleBe != null)
-            titleBe = Regex.Replace(titleBe, @"^р\. ", "");
-
-        if (titleBe == "Бярэ́зіна")
-            titleBe = "Бярэзіна";
-
-        if (titleBe == "Тонкая Лучка (Турчанка)")
-            titleBe = "Тонкая Лучка";
-
-        if (geo.Id == 25064424) // Плиса
-            titleRu = "Плисса";
-
-        geo.SetTitleRu(titleRu);
-
-        if (titleBe != null)
-            geo.SetTitleBe(titleBe);
+            geo.SetTitleBe(Clean(titleBe));
 
         return geo;
     }
 
+    private static string Clean(string title) =>
+        TextHelper.CapitalizeWords(TextHelper.StripDescriptor(TextHelper.StripParentheses(title)));
+
     private static readonly HashSet<long> _badIds =
         new()
         {
-            156664420, // Березина
-            338382063,
-            39539780,
-            412711354,
-            372010643, // Беседь
-            330271771, // Бобр
-            289495693,
-            216766439, // Ботча
-            25181970, // Зап. Буг
-            152994779, // Вилия (петля)
-            40220799, // Вилия (петля)
-            25168235, // Вилия (петля)
-            459024881, // Вилия (петля)
-            390572312,
-            230105489, // Вихра
-            409817674, // Волка
-            25066806, // Волма
-            25175834, // Вязовка
-            47328572, // Горынь
-            404736018, // Друть
-            83102018, // Ипуть
-            117869286,
-            25033596, // Колпита
-            119307873, // Копаёвка
-            193627557, // Корчевка
-            258506188, // Котра
-            327642750, // старица Лани
             379337559, // Млиновая речка (Староречье)
-            55359977, // Мухавец
-            25177675,
-            328241390,
-            410661130,
-            194585031, // Неман
-            354559896,
-            223835045, // Нища
-            118276511, // Оболь (удалено)
-            370964803,
-            250948661, // Ола
-            116645626, // Ошмянка
-            25064756, // Стар. Русло Ореса
-            318345681, // Плиса
-            318345680, // Плиса (сдвинутый дубликат)
-            309530771, // Поня
-            403216956, // Припять
-            281327475,
-            167797780,
-            310066157, // Проня
-            308845845, // Птичь
-            119010992,
-            25066850,
-            292987510,
-            405872934,
-            403452018,
-            310752500,
-            25058479, // Стар. Птичь
-            211731280, // р. Уса старыца
-            394086133, // Рекотун
-            389264115, // Ров
-            376283706, // Старий рукав
-            330828813, // Свислочь
-            406947840,
-            174689498,
-            347628913, // Свольна
-            153016693, // Сервеч
-            167046595,
-            25176483, // Сипа
-            292830365, // Скрипица
-            200855163, // Случь (петля)
-            255791504, // Сож
-            258467157,
-            340857436, // Ствига
-            125940469, // Сула
-            76488254, // Трубунка
-            352282211, // Узлянка
-            184870148, // Улла
-            211918328, // Усса
-            184582375, // Уша (кусочек, удалено)
-            286938332, // Уша (петля)
-            89912954,
-            160034425, // Ушача
-            368451997, // Цна
-            407198034, // Щара
-            164074534,
-            259131488,
-            50281450, // Янка
-            445863217, // Дисна (петля)
-            344073395, // Друть (кусочек, удалено)
-            25176894, // Зельвянка (кусочек, удалено)
-            25063100, // Маконь
-            156349247, // Оболь (мелкий приток)
-            437699714, // Овсянка (переделано в будущем)
-            435304253, // Полота (боковой отрезок)
-            119321368, // Случь (кусочек)
         };
 
     private static bool PostFilter(WayObject way)
@@ -300,7 +161,7 @@ public static class RiverService
 
         foreach (var group in groups)
         {
-            var waysLeft = group.ToList();
+            var waysLeft = GetComponents(group.DistinctBy(i => i.Id).ToList()).Select(GetMainStream).ToList();
 
             while (waysLeft.Count > 0)
             {
@@ -310,6 +171,138 @@ public static class RiverService
         }
 
         return rivers;
+    }
+
+    /// <summary>
+    /// Groups of ways connected by common nodes
+    /// </summary>
+    private static List<List<WayObject>> GetComponents(List<WayObject> ways)
+    {
+        var parents = Enumerable.Range(0, ways.Count).ToArray();
+        var nodeOwners = new Dictionary<long, int>();
+
+        int Find(int index)
+        {
+            while (parents[index] != index)
+                index = parents[index] = parents[parents[index]];
+
+            return index;
+        }
+
+        for (var i = 0; i < ways.Count; i++)
+            foreach (var node in NotNull(ways[i].Nodes))
+                if (nodeOwners.TryGetValue(node.Id, out var owner))
+                    parents[Find(i)] = Find(owner);
+                else
+                    nodeOwners.Add(node.Id, i);
+
+        return Enumerable.Range(0, ways.Count).GroupBy(Find).Select(i => i.Select(j => ways[j]).ToList()).ToList();
+    }
+
+    /// <summary>
+    /// The longest downstream path through connected ways. Loops, side channels and spurs are dropped
+    /// </summary>
+    private static WayObject GetMainStream(List<WayObject> ways)
+    {
+        if (ways.Count == 1)
+            return ways[0];
+
+        var nodes = new Dictionary<long, NodeObject>();
+        var edges = new Dictionary<long, Dictionary<long, (double Length, WayObject Way)>>();
+
+        foreach (var way in ways)
+        {
+            var wayNodes = NotNull(way.Nodes);
+
+            for (var i = 0; i < wayNodes.Count; i++)
+            {
+                var node = wayNodes[i];
+                nodes[node.Id] = node;
+
+                if (!edges.ContainsKey(node.Id))
+                    edges.Add(node.Id, new());
+
+                if (i > 0 && wayNodes[i - 1].Id != node.Id)
+                    edges[wayNodes[i - 1].Id][node.Id] = (GetDistance(wayNodes[i - 1], node), way);
+            }
+        }
+
+        // Longest path from each node, iterative depth-first search
+
+        var lengths = new Dictionary<long, double>();
+        var nexts = new Dictionary<long, long?>();
+        var inProgress = new HashSet<long>();
+
+        foreach (var startId in edges.Keys)
+        {
+            if (lengths.ContainsKey(startId))
+                continue;
+
+            var stack = new Stack<(long Id, IEnumerator<long> Targets)>();
+
+            void Enter(long id)
+            {
+                inProgress.Add(id);
+                lengths[id] = 0;
+                nexts[id] = null;
+                stack.Push((id, edges[id].Keys.GetEnumerator()));
+            }
+
+            void Relax(long id, long targetId)
+            {
+                var length = edges[id][targetId].Length + lengths[targetId];
+
+                if (length > lengths[id])
+                {
+                    lengths[id] = length;
+                    nexts[id] = targetId;
+                }
+            }
+
+            Enter(startId);
+
+            while (stack.Count > 0)
+            {
+                var (id, targets) = stack.Peek();
+
+                if (!targets.MoveNext())
+                {
+                    inProgress.Remove(id);
+                    stack.Pop();
+
+                    if (stack.Count > 0)
+                        Relax(stack.Peek().Id, id);
+
+                    continue;
+                }
+
+                var targetId = targets.Current;
+
+                if (inProgress.Contains(targetId)) // Wrong way direction makes a cycle
+                    continue;
+
+                if (lengths.ContainsKey(targetId))
+                    Relax(id, targetId);
+                else
+                    Enter(targetId);
+            }
+        }
+
+        var firstId = lengths.MaxBy(i => i.Value).Key;
+        var first = edges[firstId][NotNull(nexts[firstId])].Way;
+        var streamNodes = new List<NodeObject>();
+
+        for (long? id = firstId; id != null; id = nexts[id.Value])
+            streamNodes.Add(nodes[id.Value]);
+
+        return new WayObject(first.Id, streamNodes, first.Tags);
+    }
+
+    private static double GetDistance(NodeObject first, NodeObject second)
+    {
+        var latitude = (first.Latitude - second.Latitude) * 111.2;
+        var longitude = (first.Longitude - second.Longitude) * 111.2 * Math.Cos(first.Latitude * Math.PI / 180);
+        return Math.Sqrt(latitude * latitude + longitude * longitude);
     }
 
     private static WayObject GetMergedWay(List<WayObject> waysLeft)
